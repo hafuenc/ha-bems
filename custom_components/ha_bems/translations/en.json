@@ -78,7 +78,7 @@
       },
       "load_profile": {
         "title": "Non-flexible load profile",
-        "description": "Estimate the non-flexible behind-the-meter building demand at 15-minute resolution. Enter annual consumption excluding separately controlled flexible loads like heat pumps, EVs, etc. Modelling is based on standard load profiles: choose H0, H25, G25 (commercial) or a constant profile throughout the year. G25 uses monthly commercial curves without household dynamisation. H25 contains some average PV self-consumption influence. Select the public holiday calendar here, then choose a Bundesland or National holidays only in the next step. All fields can be changed later.\n\nSources: [H0 — VDEW 1999/2000 profile tables (ZIP)]({h0_source_url}); [H25/G25 — BDEW 2025 profile tables (XLSX)]({h25_source_url}). [BDEW background and application notes]({profile_docs_url}).",
+        "description": "Estimate the non-flexible behind-the-meter building demand at 15-minute resolution. Enter annual consumption excluding separately controlled flexible loads like heat pumps, EVs, etc. Modelling is based on standard load profiles: choose H0, H25, G25 (commercial), a constant profile throughout the year, or Constant base load + standard load profile. For the combined option, the next step splits this same annual total between a constant component and H0, H25 or G25. The components are not added on top of the annual total. G25 uses monthly commercial curves without household dynamisation. H25 contains some average PV self-consumption influence. Select the public holiday calendar here, then choose a Bundesland or National holidays only in the next step. All fields can be changed later.\n\nSources: [H0 — VDEW 1999/2000 profile tables (ZIP)]({h0_source_url}); [H25/G25 — BDEW 2025 profile tables (XLSX)]({h25_source_url}). [BDEW background and application notes]({profile_docs_url}).",
         "data": {
           "name": "Entity group name",
           "annual_consumption_kwh": "Non-flexible annual consumption",
@@ -400,6 +400,14 @@
       "optimization_conflict": {
         "title": "Optimization sequence conflict",
         "description": "{reason}. Correct the dependency or update the sequence in Optimization Manager, then try again."
+      },
+      "load_base_profile": {
+        "title": "Constant base load + standard load profile",
+        "description": "Split the annual consumption entered in the previous step. The constant share is distributed uniformly throughout the local year; the remaining share follows H0, H25 or G25. Both shares sum to the same annual total, including leap years and daylight-saving changes. For example, 19,500 kWh/year with 54% constant and G25 gives 10,530 kWh/year constant (about 1.20 kW in a 365-day year) plus 8,970 kWh/year G25. All fields remain editable and the existing forecast entity is retained.",
+        "data": {
+          "constant_load_percent": "Constant share of annual consumption",
+          "standard_load_profile": "Standard profile for the remaining consumption"
+        }
       }
     },
     "error": {
@@ -461,7 +469,7 @@
       },
       "load_profile": {
         "title": "Non-flexible load profile",
-        "description": "Estimate the non-flexible behind-the-meter building demand at 15-minute resolution. Enter annual consumption excluding separately controlled flexible loads like heat pumps, EVs, etc. Modelling is based on standard load profiles: choose H0, H25, G25 (commercial) or a constant profile throughout the year. G25 uses monthly commercial curves without household dynamisation. H25 contains some average PV self-consumption influence. Select the public holiday calendar here, then choose a Bundesland or National holidays only in the next step. All fields can be changed later.\n\nSources: [H0 — VDEW 1999/2000 profile tables (ZIP)]({h0_source_url}); [H25/G25 — BDEW 2025 profile tables (XLSX)]({h25_source_url}). [BDEW background and application notes]({profile_docs_url}).",
+        "description": "Estimate the non-flexible behind-the-meter building demand at 15-minute resolution. Enter annual consumption excluding separately controlled flexible loads like heat pumps, EVs, etc. Modelling is based on standard load profiles: choose H0, H25, G25 (commercial), a constant profile throughout the year, or Constant base load + standard load profile. For the combined option, the next step splits this same annual total between a constant component and H0, H25 or G25. The components are not added on top of the annual total. G25 uses monthly commercial curves without household dynamisation. H25 contains some average PV self-consumption influence. Select the public holiday calendar here, then choose a Bundesland or National holidays only in the next step. All fields can be changed later.\n\nSources: [H0 — VDEW 1999/2000 profile tables (ZIP)]({h0_source_url}); [H25/G25 — BDEW 2025 profile tables (XLSX)]({h25_source_url}). [BDEW background and application notes]({profile_docs_url}).",
         "data": {
           "name": "Entity group name",
           "annual_consumption_kwh": "Non-flexible annual consumption",
@@ -844,6 +852,14 @@
       "optimization_conflict": {
         "title": "Optimization sequence conflict",
         "description": "{reason}. Correct the dependency or update the sequence in Optimization Manager, then try again."
+      },
+      "load_base_profile": {
+        "title": "Constant base load + standard load profile",
+        "description": "Split the annual consumption entered in the previous step. The constant share is distributed uniformly throughout the local year; the remaining share follows H0, H25 or G25. Both shares sum to the same annual total, including leap years and daylight-saving changes. For example, 19,500 kWh/year with 54% constant and G25 gives 10,530 kWh/year constant (about 1.20 kW in a 365-day year) plus 8,970 kWh/year G25. All fields remain editable and the existing forecast entity is retained.",
+        "data": {
+          "constant_load_percent": "Constant share of annual consumption",
+          "standard_load_profile": "Standard profile for the remaining consumption"
+        }
       }
     },
     "error": {

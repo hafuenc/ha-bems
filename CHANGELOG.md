@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.5
+
+- Add Constant base load + standard load profile to the non-flexible load creator and settings. Split the annual total by an editable constant percentage, with H0, H25 or G25 for the remaining energy.
+- Preserve existing item, device and entity identities, the 72-hour forecast contract, holiday calendars, daylight-saving time and exact annual-energy normalization. Existing profiles retain their previous calculation.
+
 ## 0.13.4
 
 - Add BDEW G25 (commercial) to the non-flexible load profile setup and settings.

@@ -280,6 +280,16 @@ class BEMSForecastSensor(CoordinatorEntity, SensorEntity):
         if self._module == MODULE_LOAD:
             attributes["annual_consumption_kwh"] = self.coordinator.config["annual_consumption_kwh"]
             attributes["load_profile"] = self.coordinator.config["load_profile"]
+            if self.coordinator.config["load_profile"] == "constant_base":
+                config = self.coordinator.config
+                share = float(config["constant_load_percent"]) / 100
+                annual = float(config["annual_consumption_kwh"])
+                attributes.update({
+                    "standard_load_profile": config["standard_load_profile"],
+                    "constant_load_percent": config["constant_load_percent"],
+                    "constant_annual_consumption_kwh": round(annual * share, 6),
+                    "profile_annual_consumption_kwh": round(annual * (1 - share), 6),
+                })
         if not self.coordinator.last_update_success:
             # Do not present a previous recommendation as a valid current plan.
             attributes.pop("forecast", None)

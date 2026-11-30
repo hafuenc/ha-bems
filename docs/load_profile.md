@@ -1,7 +1,7 @@
 # Non-flexible load profile
 
 Add **HA-BEMS → BEMS entity creator → Non-flexible load profile**. Enter the
-annual non-flexible consumption in kWh and choose H0, H25, G25 or constant. Settings
+annual non-flexible consumption in kWh and choose H0, H25, G25, constant, or **Constant base load + standard load profile**. Settings
 remain editable through the entry's Configure action. Setup and Configure both
 link the original H0/H25/G25 profile tables and BDEW background/application notes.
 
@@ -9,6 +9,25 @@ The annual input represents behind-the-meter demand before PV/battery balancing.
 Exclude flexible loads that will be separately scheduled (heat pump, EV) to
 avoid counting their energy twice. Do not use annual net grid import as an
 automatic substitute for total non-flexible demand.
+
+## Constant base load + standard load profile
+
+Select the combined option in the existing Non-flexible load profile creator or
+Configure flow. Enter the total annual energy as usual, then select the constant
+share (0–100%) and H0, H25 or G25 for the remaining share. The annual input is the
+combined total, not an additional allowance for either component.
+
+For 19,500 kWh/year and 54% constant, 10,530 kWh/year is uniform and 8,970 kWh/year
+follows the selected standard profile. The constant component is approximately
+1,202 W in a 365-day year. Its power is slightly lower in a leap year, because
+the chosen annual energy share is unchanged. The remaining profile is normalized
+independently over the same actual local year. A 0% or 100% constant share gives
+the pure standard or constant profile respectively.
+
+Editing an existing item keeps its item ID, device, sensor unique ID and entity
+ID, so importer, planner and dashboard selections remain connected. The rolling
+forecast retains exactly the same schema. The sensor also reports the selected
+standard profile, constant percentage and both annual energy components.
 
 ## Data and calculation
 

@@ -32,6 +32,7 @@ from .thermal_cost import validate_settings
 from .cop_table import default_table_text, parse_table_text
 from .thermal_plan_flow import ThermalPlanSteps
 from .wind_flow import WindSetupSteps
+from .load_profile import COMBINED_PROFILE, STANDARD_PROFILES, load_settings
 
 
 def _number(minimum=0, maximum=100, unit=None, step=1):
@@ -132,6 +133,9 @@ class _ModuleSteps(WindSetupSteps, ThermalPlanSteps):
                 values.pop("runtime_h_per_24h", None)
         if module == MODULE_OPERATION_IMPORT:
             values.pop("operation_meaning", None)
+        if module == MODULE_LOAD and values.get("load_profile") != COMBINED_PROFILE:
+            values.pop("standard_load_profile", None)
+            values.pop("constant_load_percent", None)
         if getattr(self, "_flat_mode", None):
             if is_split(self.config_entry) and (group := self.config_entry.data.get(CONF_GROUP)):
                 if group_for_module(module) != group:
@@ -295,13 +299,29 @@ class _ModuleSteps(WindSetupSteps, ThermalPlanSteps):
             if country not in ("", *HOLIDAY_REGIONS):
                 errors["base"] = "invalid_load_profile"
             else:
+                previous = self._values()
+                candidate = {**previous, **user_input}
+                if user_input.get("load_profile") == COMBINED_PROFILE:
+                    candidate.setdefault("standard_load_profile", previous.get("load_profile")
+                                         if previous.get("load_profile") in STANDARD_PROFILES else "H0")
+                    candidate.setdefault("constant_load_percent", 50)
+                try:
+                    load_settings(candidate)
+                except (ValueError, KeyError, TypeError, OverflowError):
+                    errors["base"] = "invalid_load_profile"
+                    return self._load_profile_form(user_input, errors)
                 if country != self._values().get("holiday_country", "AT") or not country:
                     # Never carry an Austrian region into the German calendar or vice versa.
-                    self._remember({"holiday_subdivision": ""})
-                self._remember(user_input)
+                    candidate["holiday_subdivision"] = ""
+                self._remember(candidate)
+                if candidate["load_profile"] == COMBINED_PROFILE:
+                    return await self.async_step_load_base_profile()
                 if not country:
                     return self._finish(MODULE_LOAD)
                 return await self.async_step_load_region()
+        return self._load_profile_form(user_input, errors)
+
+    def _load_profile_form(self, user_input=None, errors=None):
         values = {**self._values(), **(user_input or {})}
         fields = self._name_fields("Non-flexible building load")
         annual = vol.Required("annual_consumption_kwh", default=values["annual_consumption_kwh"]) if "annual_consumption_kwh" in values else vol.Required("annual_consumption_kwh")
@@ -311,6 +331,7 @@ class _ModuleSteps(WindSetupSteps, ThermalPlanSteps):
             {"value": "H25", "label": "H25"},
             {"value": "G25", "label": "G25 — Commercial"},
             {"value": "constant", "label": "Constant throughout the year"},
+            {"value": COMBINED_PROFILE, "label": "Constant base load + standard load profile"},
         ])
         fields[vol.Required("holiday_country", default=values.get("holiday_country", "AT"))] = _choice([
             {"value": "AT", "label": "Austria"}, {"value": "DE", "label": "Germany"},
@@ -322,6 +343,28 @@ class _ModuleSteps(WindSetupSteps, ThermalPlanSteps):
                 "h25_source_url": "https://www.bdew.de/media/documents/Kopie_von_Repr%C3%A4sentative_Profile_BDEW_H25_G25_L25_P25_S25_Ver%C3%B6ffentlichung.xlsx",
                 "profile_docs_url": "https://www.bdew.de/energie/standardlastprofile-strom/",
             })
+
+    async def async_step_load_base_profile(self, user_input=None):
+        errors = {}
+        if user_input is not None:
+            candidate = {**self._values(), **user_input}
+            try:
+                load_settings(candidate)
+            except (ValueError, KeyError, TypeError, OverflowError):
+                errors["base"] = "invalid_load_profile"
+            else:
+                self._remember(user_input)
+                if not candidate.get("holiday_country"):
+                    return self._finish(MODULE_LOAD)
+                return await self.async_step_load_region()
+        values = {**self._values(), **(user_input or {})}
+        return self.async_show_form(step_id="load_base_profile", errors=errors, data_schema=vol.Schema({
+            vol.Required("constant_load_percent", default=values.get("constant_load_percent", 50)):
+                _number(0, 100, "%", "any"),
+            vol.Required("standard_load_profile", default=values.get("standard_load_profile", "H0")):
+                _choice([{"value": profile, "label": "G25 — Commercial" if profile == "G25" else profile}
+                         for profile in STANDARD_PROFILES]),
+        }))
 
     async def async_step_load_region(self, user_input=None):
         """Offer only the selected country's Bundesländer, in setup and options."""

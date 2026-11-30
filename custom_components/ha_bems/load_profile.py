@@ -10,6 +10,27 @@ from zoneinfo import ZoneInfo
 import holidays
 
 STEP = timedelta(minutes=15)
+STANDARD_PROFILES = ("H0", "H25", "G25")
+COMBINED_PROFILE = "constant_base"
+
+
+def load_settings(config: dict):
+    """Validate legacy and combined settings without changing saved identities."""
+    annual = float(config["annual_consumption_kwh"])
+    if not isfinite(annual) or annual < 0:
+        raise ValueError("Annual consumption must be finite and nonnegative")
+    profile = config["load_profile"]
+    if profile == COMBINED_PROFILE:
+        profile = config["standard_load_profile"]
+        if profile not in STANDARD_PROFILES:
+            raise ValueError("Choose H0, H25 or G25 for the standard component")
+        share = float(config["constant_load_percent"])
+        if not isfinite(share) or not 0 <= share <= 100:
+            raise ValueError("Constant load share must be between 0 and 100 percent")
+        return annual, profile, share / 100
+    if profile not in (*STANDARD_PROFILES, "constant"):
+        raise ValueError("Unknown load profile")
+    return annual, profile, 0.0
 
 
 @lru_cache(maxsize=1)
@@ -67,9 +88,7 @@ def year_shape(year: int, timezone: str, profile: str, country: str, subdivision
 
 
 def load_forecast(config: dict, now: datetime, timezone: str, hours=72) -> list[dict]:
-    annual = float(config["annual_consumption_kwh"])
-    if not isfinite(annual) or annual < 0:
-        raise ValueError("Annual consumption must be finite and nonnegative")
+    annual, profile, constant_share = load_settings(config)
     tz = ZoneInfo(timezone)
     cursor = now.astimezone(UTC).replace(second=0, microsecond=0)
     cursor -= timedelta(minutes=cursor.minute % 15)
@@ -77,10 +96,15 @@ def load_forecast(config: dict, now: datetime, timezone: str, hours=72) -> list[
     # Include the partly elapsed current quarter plus a full 72 hours ahead.
     for _ in range(hours * 4 + 1):
         year = cursor.astimezone(tz).year
-        first, weights = year_shape(year, timezone, config["load_profile"],
+        first, weights = year_shape(year, timezone, profile,
                                     config.get("holiday_country", "AT"),
                                     config.get("holiday_subdivision", ""))
-        energy = weights[int((cursor - first) / STEP)] * annual
+        weight = weights[int((cursor - first) / STEP)]
+        # Shares refer to annual energy, not an added fixed power. Both parts
+        # therefore retain the total over leap years and daylight-saving time.
+        if constant_share:
+            weight = constant_share / len(weights) + (1 - constant_share) * weight
+        energy = weight * annual
         records.append({
             "start": cursor.isoformat(), "end": (cursor + STEP).isoformat(),
             "power_w": round(energy * 4000, 6), "energy_kwh": round(energy, 9),
