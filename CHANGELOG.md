@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.14.0
+
+- Add an independent force-ON forecast input to thermal MILP planners, alongside
+  the existing operation permission / OFF constraint. A one forces operation;
+  a zero leaves the solver free within the existing upper bound.
+- Validate and order dependencies from both inputs, consume newly staged plans
+  in the same manager run, and expose forced-on values in forecast diagnostics.
+- Reject conflicting ON/OFF inputs without relaxing storage limits, minimum
+  on/off times or current commitments. Preserve existing settings and behavior
+  when the new input is unselected.
+
 ## 0.13.5
 
 - Add Constant base load + standard load profile to the non-flexible load creator and settings. Split the annual total by an editable constant percentage, with H0, H25 or G25 for the remaining energy.

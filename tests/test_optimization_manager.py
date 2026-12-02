@@ -20,6 +20,33 @@ class OptimizationTests(unittest.IsolatedAsyncioTestCase):
     asyncSetUp = fixture.ThermalPlannerSetupTests.asyncSetUp
     add = fixture.ThermalPlannerSetupTests.add
 
+    async def test_dual_constraint_chain_uses_same_run_and_checks_both_edges(self):
+        from custom_components.ha_bems.operation_constraints import validate_hierarchy
+        dhw = self.add('dhw', {**CONFIG, 'runtime_h_per_24h': 0, 'cost_entity': 'sensor.cost'})
+        high = self.add('high', {**CONFIG, 'cost_entity': 'sensor.cost',
+            'constraint_source': 'planner:dhw', 'constraint_mode': 'inverted'})
+        standard = self.add('standard', {**CONFIG, 'cost_entity': 'sensor.cost',
+            'constraint_source': 'planner:dhw', 'constraint_mode': 'inverted', 'force_on_source': 'planner:high'})
+        low = self.add('low', {**CONFIG, 'cost_entity': 'sensor.cost',
+            'constraint_source': 'planner:dhw', 'constraint_mode': 'inverted', 'force_on_source': 'planner:standard'})
+        self.setup_manager()
+        order = ['dhw','high','standard','low']
+        self.assertEqual(ordered_planners(self.hass), order)
+        validate_hierarchy(self.hass, 'low', low.config)  # Shared DHW is not a cycle.
+        with self.assertRaisesRegex(ValueError, 'must run before'):
+            ordered_planners(self.hass, ['dhw','standard','high','low'])
+        self.assertTrue(await self.control.async_run('manual'), self.control.details)
+        self.assertEqual(len({p.data['optimization_run_id'] for p in (dhw,high,standard,low)}), 1)
+        for d,h,s,l in zip(*(p.data['forecast'] for p in (dhw,high,standard,low))):
+            self.assertLessEqual(h['operation'], s['operation'])
+            self.assertLessEqual(s['operation'], l['operation'])
+            self.assertEqual(s['forced_on'], h['operation'])
+            self.assertEqual(l['forced_on'], s['operation'])
+            self.assertTrue(all(r['operation'] + d['operation'] <= 1 for r in (h,s,l)))
+        self.root.data['items']['high']['data']['force_on_source'] = 'planner:low'
+        with self.assertRaisesRegex(ValueError, 'Circular'):
+            validate_hierarchy(self.hass, 'low', low.config)
+
     def setup_manager(self):
         control = OptimizationManager(self.hass)
         self.hass.data.setdefault(DOMAIN, {})['optimization_manager'] = control

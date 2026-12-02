@@ -60,6 +60,24 @@ def constraint_dependency(hass, config):
     return upstream_planner(hass, {**entry.data, **entry.options}["forecast_entity"])
 
 
+def force_on_selection(hass, config):
+    """The independent lower-bound input always means 1 = must operate."""
+    return constraint_selection(hass, {
+        "constraint_source": config.get("force_on_source"), "constraint_mode": "direct"})[0]
+
+
+def constraint_dependencies(hass, config):
+    """Include both inputs, deduplicating a shared upstream planner."""
+    sources = [constraint_selection(hass, config)[0], force_on_selection(hass, config)]
+    return {dependency for source in sources if source
+            if (dependency := constraint_dependency(hass, {"constraint_source": source}))}
+
+
+def read_force_on_forecast(hass, config, now):
+    return read_constraint_forecast(hass, {
+        "constraint_source": force_on_selection(hass, config), "constraint_mode": "direct"}, now)
+
+
 def constraint_choices(hass, identifier, config):
     choices = [{"value": "none", "label": "No operation constraint"}]
     for item in all_module_entries(hass):
@@ -111,15 +129,22 @@ def validate_hierarchy(hass, identifier, config):
     entries = {item.entry_id: {**item.data, **item.options} for item in all_module_entries(hass)
                if module_type(item) == MODULE_THERMAL_PLAN}
     entries[identifier] = config
-    seen = set()
-    current = identifier
-    while current:
-        if current in seen:
+    visiting, complete = set(), set()
+
+    def visit(current):
+        if current in visiting:
             raise ValueError("Circular operation-planner dependency: use a one-way hierarchy")
-        seen.add(current)
+        if current in complete:
+            return
         if current not in entries:
             raise ValueError("The upstream thermal planner no longer exists")
-        current = constraint_dependency(hass, entries[current])
+        visiting.add(current)
+        for upstream in sorted(constraint_dependencies(hass, entries[current])):
+            visit(upstream)
+        visiting.remove(current)
+        complete.add(current)
+
+    visit(identifier)
 
 
 def permission_rows(rows, config, now):

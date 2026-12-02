@@ -32,7 +32,7 @@
       },
       "thermal_storage": {
         "title": "Storage duration & operation constraints",
-        "description": "Storage duration expresses thermal capacity as equivalent hours of full-output operation, before ongoing demand is deducted. For example, 6.4 h represents the heat produced in 6.4 operating hours; actual filling/emptying times depend on demand. The lower storage bound is always 0 h. Leave the initial value empty to start at 50% of the storage duration. Use Restart to explicitly reset the model, for example after a long outage. The feed-forward estimate is retained across restarts while its saved plan covers the current time. Changing storage or demand settings restarts the estimate. Minimum on/off times round upward to 15-minute steps and continue across replanning. At the end of the planning horizon, storage must be at least 50% of its capacity, independently of the initial or current storage level. The optimizer may finish above 50%. Select an imported constraint forecast or an existing MILP operation plan. Direct: 1 allows operation, 0 blocks it. Inverted: 1 blocks operation, 0 allows it. For DHW to UFH, select the DHW operation plan and invert it. With no constraint selected, interpretation is ignored. {reason} Runtime solver limits are configured centrally in Optimization Manager.",
+        "description": "Storage duration expresses thermal capacity as equivalent hours of full-output operation, before ongoing demand is deducted. For example, 6.4 h represents the heat produced in 6.4 operating hours; actual filling/emptying times depend on demand. The lower storage bound is always 0 h. Leave the initial value empty to start at 50% of the storage duration. Use Restart to explicitly reset the model, for example after a long outage. The feed-forward estimate is retained across restarts while its saved plan covers the current time. Changing storage or demand settings restarts the estimate. Minimum on/off times round upward to 15-minute steps and continue across replanning. At the end of the planning horizon, storage must be at least 50% of its capacity, independently of the initial or current storage level. The optimizer may finish above 50%. Select an imported constraint forecast or an existing MILP operation plan. Direct: 1 allows operation, 0 blocks it. Inverted: 1 blocks operation, 0 allows it. For DHW to UFH, select the DHW operation plan and invert it. With no constraint selected, interpretation is ignored. {reason} Runtime solver limits are configured centrally in Optimization Manager. The independent Force ON source uses 1 = must run and 0 = free. Both inputs must be valid; conflicting ON/OFF vectors or storage/commitment conflicts fail explicitly.",
         "data": {
           "storage_duration_h": "Storage duration",
           "initial_storage_h": "Initial storage duration (optional)",
@@ -40,8 +40,9 @@
           "min_off_h": "Minimum off-time",
           "solver_time_limit_s": "Maximum solver time",
           "restart_storage_model": "Restart feed-forward model from the initial storage value",
-          "constraint_source": "Constraint forecast or MILP operation plan",
-          "constraint_mode": "Constraint interpretation"
+          "constraint_source": "Operation permission / OFF constraint source",
+          "constraint_mode": "Constraint interpretation",
+          "force_on_source": "Force ON source (1 = must run, 0 = free)"
         }
       },
       "soc": {
@@ -774,7 +775,7 @@
       },
       "thermal_storage": {
         "title": "Storage duration & operation constraints",
-        "description": "Storage duration expresses thermal capacity as equivalent hours of full-output operation, before ongoing demand is deducted. For example, 6.4 h represents the heat produced in 6.4 operating hours; actual filling/emptying times depend on demand. The lower storage bound is always 0 h. Leave the initial value empty to start at 50% of the storage duration. Use Restart to explicitly reset the model, for example after a long outage. The feed-forward estimate is retained across restarts while its saved plan covers the current time. Changing storage or demand settings restarts the estimate. Minimum on/off times round upward to 15-minute steps and continue across replanning. At the end of the planning horizon, storage must be at least 50% of its capacity, independently of the initial or current storage level. The optimizer may finish above 50%. Select an imported constraint forecast or an existing MILP operation plan. Direct: 1 allows operation, 0 blocks it. Inverted: 1 blocks operation, 0 allows it. For DHW to UFH, select the DHW operation plan and invert it. With no constraint selected, interpretation is ignored. {reason} Runtime solver limits are configured centrally in Optimization Manager.",
+        "description": "Storage duration expresses thermal capacity as equivalent hours of full-output operation, before ongoing demand is deducted. For example, 6.4 h represents the heat produced in 6.4 operating hours; actual filling/emptying times depend on demand. The lower storage bound is always 0 h. Leave the initial value empty to start at 50% of the storage duration. Use Restart to explicitly reset the model, for example after a long outage. The feed-forward estimate is retained across restarts while its saved plan covers the current time. Changing storage or demand settings restarts the estimate. Minimum on/off times round upward to 15-minute steps and continue across replanning. At the end of the planning horizon, storage must be at least 50% of its capacity, independently of the initial or current storage level. The optimizer may finish above 50%. Select an imported constraint forecast or an existing MILP operation plan. Direct: 1 allows operation, 0 blocks it. Inverted: 1 blocks operation, 0 allows it. For DHW to UFH, select the DHW operation plan and invert it. With no constraint selected, interpretation is ignored. {reason} Runtime solver limits are configured centrally in Optimization Manager. The independent Force ON source uses 1 = must run and 0 = free. Both inputs must be valid; conflicting ON/OFF vectors or storage/commitment conflicts fail explicitly.",
         "data": {
           "storage_duration_h": "Storage duration",
           "initial_storage_h": "Initial storage duration (optional)",
@@ -782,8 +783,9 @@
           "min_off_h": "Minimum off-time",
           "solver_time_limit_s": "Maximum solver time",
           "restart_storage_model": "Restart feed-forward model from the initial storage value",
-          "constraint_source": "Constraint forecast or MILP operation plan",
-          "constraint_mode": "Constraint interpretation"
+          "constraint_source": "Operation permission / OFF constraint source",
+          "constraint_mode": "Constraint interpretation",
+          "force_on_source": "Force ON source (1 = must run, 0 = free)"
         }
       },
       "thermal_plan_preview": {
@@ -1326,7 +1328,7 @@
         },
         "thermal_storage": {
           "title": "Storage duration & operation constraints",
-          "description": "Storage duration expresses thermal capacity as equivalent hours of full-output operation, before ongoing demand is deducted. For example, 6.4 h represents the heat produced in 6.4 operating hours; actual filling/emptying times depend on demand. The lower storage bound is always 0 h. Leave the initial value empty to start at 50% of the storage duration. Use Restart to explicitly reset the model, for example after a long outage. The feed-forward estimate is retained across restarts while its saved plan covers the current time. Changing storage or demand settings restarts the estimate. Minimum on/off times round upward to 15-minute steps and continue across replanning. At the end of the planning horizon, storage must be at least 50% of its capacity, independently of the initial or current storage level. The optimizer may finish above 50%. Select an imported constraint forecast or an existing MILP operation plan. Direct: 1 allows operation, 0 blocks it. Inverted: 1 blocks operation, 0 allows it. For DHW to UFH, select the DHW operation plan and invert it. With no constraint selected, interpretation is ignored. {reason}",
+          "description": "Storage duration expresses thermal capacity as equivalent hours of full-output operation, before ongoing demand is deducted. For example, 6.4 h represents the heat produced in 6.4 operating hours; actual filling/emptying times depend on demand. The lower storage bound is always 0 h. Leave the initial value empty to start at 50% of the storage duration. Use Restart to explicitly reset the model, for example after a long outage. The feed-forward estimate is retained across restarts while its saved plan covers the current time. Changing storage or demand settings restarts the estimate. Minimum on/off times round upward to 15-minute steps and continue across replanning. At the end of the planning horizon, storage must be at least 50% of its capacity, independently of the initial or current storage level. The optimizer may finish above 50%. Select an imported constraint forecast or an existing MILP operation plan. Direct: 1 allows operation, 0 blocks it. Inverted: 1 blocks operation, 0 allows it. For DHW to UFH, select the DHW operation plan and invert it. With no constraint selected, interpretation is ignored. {reason} The independent Force ON source uses 1 = must run and 0 = free. Both inputs must be valid; conflicting ON/OFF vectors or storage/commitment conflicts fail explicitly.",
           "data": {
             "storage_duration_h": "Storage duration",
             "initial_storage_h": "Initial storage duration (optional)",
@@ -1334,8 +1336,9 @@
             "min_off_h": "Minimum off-time",
             "solver_time_limit_s": "Maximum solver time",
             "restart_storage_model": "Restart feed-forward model from the initial storage value",
-            "constraint_source": "Constraint forecast or MILP operation plan",
-            "constraint_mode": "Constraint interpretation"
+            "constraint_source": "Operation permission / OFF constraint source",
+            "constraint_mode": "Constraint interpretation",
+            "force_on_source": "Force ON source (1 = must run, 0 = free)"
           }
         },
         "thermal_plan_preview": {

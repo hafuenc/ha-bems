@@ -6,7 +6,7 @@ from homeassistant.helpers import selector
 from homeassistant.util import dt as dt_util
 
 from .const import MODULE_OUTDOOR_TEMP, MODULE_THERMAL_PLAN
-from .operation_constraints import constraint_choices, constraint_selection
+from .operation_constraints import constraint_choices, constraint_selection, force_on_selection
 from .thermal_milp import solve_plan, validate_plan_settings
 
 
@@ -120,7 +120,8 @@ class ThermalPlanSteps:
             self._remember({**user_input, "initial_storage_h": user_input.get("initial_storage_h"),
                             "storage_min_h": 0,
                             "constraint_source": None if reference in (None, "", "none") else reference,
-                            "constraint_mode": user_input.get("constraint_mode", "direct")})
+                            "constraint_mode": user_input.get("constraint_mode", "direct"),
+                            "force_on_source": user_input.get("force_on_source") or None})
             try:
                 validate_plan_settings(self._values())
                 self._plan_preview = await self._async_plan_preview()
@@ -144,6 +145,10 @@ class ThermalPlanSteps:
         fields[vol.Required("constraint_mode", default=mode)] = selector.SelectSelector({"mode": "dropdown", "options": [
             {"value": "direct", "label": "Direct: 1 allows operation, 0 blocks operation"},
             {"value": "inverted", "label": "Inverted: 1 blocks operation, 0 allows operation"}]})
+        force_on = force_on_selection(self.hass, values)
+        fields[vol.Required("force_on_source", default=force_on or "none")] = selector.SelectSelector({
+            "mode": "dropdown", "options": constraint_choices(self.hass, identifier,
+                {"constraint_source": force_on, "constraint_mode": "direct"})})
         from .optimization import manager
 
         if manager(self.hass) is None:
@@ -164,7 +169,7 @@ class ThermalPlanSteps:
         identifier = getattr(self, "_flat_item_id", None) or config.get("item_id", "new_planner")
         validate_hierarchy(self.hass, identifier, config)
         now = dt_util.now()
-        rows, runtimes, allowed, _ = await read_plan_inputs(self.hass, config, now)
+        rows, runtimes, allowed, forced_on, _ = await read_plan_inputs(self.hass, config, now)
         low, high = 0, config["storage_duration_h"]
         initial = config.get("initial_storage_h")
         if initial is None:
@@ -176,7 +181,7 @@ class ThermalPlanSteps:
             initial, previous, elapsed, fixed = projected_state(existing._plan, now)
         durations = [(parse_timestamp(row["end"]) - max(now, parse_timestamp(row["start"]))).total_seconds() / 3600 for row in rows]
         result = await self.hass.async_add_executor_job(solve_plan, [row["cost_eur_per_timestep"] for row in rows],
-            runtimes, durations, initial, config, previous, elapsed, allowed, fixed, terminal)
+            runtimes, durations, initial, config, previous, elapsed, allowed, fixed, terminal, forced_on)
         return {"cost": f"{result['total_cost_eur']:.4f}", "initial": f"{initial:.3f}",
                 "count": str(len(rows)), "status": result["solver_status"]}
 

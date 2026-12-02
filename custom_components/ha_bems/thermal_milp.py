@@ -62,7 +62,7 @@ def required_runtimes(config, temperatures, count):
 
 def build_matrices(costs, runtimes, durations, initial, low, high, min_on, min_off,
                    previous_operation=0, previous_elapsed_h=72, allowed=None, fixed_first=None,
-                   terminal_min=None):
+                   terminal_min=None, forced_on=None):
     """Port the supplied A_10/A_21/A_22/A_23 formulation to sparse HiGHS rows.
 
     Costs are already EUR/timestep. The first partial timestep is prorated;
@@ -79,6 +79,12 @@ def build_matrices(costs, runtimes, durations, initial, low, high, min_on, min_o
         allowed = [1] * n
     if len(allowed) != n or any(type(v) not in (int, float) or v not in (0, 1) for v in allowed):
         raise ValueError("Operation permissions must be exactly 0 or 1")
+    if forced_on is None:
+        forced_on = [0] * n
+    if len(forced_on) != n or any(type(v) not in (int, float) or v not in (0, 1) for v in forced_on):
+        raise ValueError("Forced-on operation values must be exactly 0 or 1")
+    if any(required > permission for required, permission in zip(forced_on, allowed)):
+        raise ValueError("Conflicting operation constraints: forced ON in a blocked timestep")
     for cost, runtime, duration in zip(costs, runtimes, durations):
         number(cost, "Cost")
         if not 0 <= number(runtime, "Runtime") <= 24 or not 0 < number(duration, "Timestep duration") <= .25:
@@ -96,10 +102,10 @@ def build_matrices(costs, runtimes, durations, initial, low, high, min_on, min_o
     starts = np.r_[0., np.cumsum(durations)[:-1]]
     effective_on = ceil(min_on * 4 - 1e-9) / 4
     effective_off = ceil(min_off * 4 - 1e-9) / 4
-    lb = np.zeros(3 * n)
+    lb = np.r_[forced_on, np.zeros(2 * n)]
     ub = np.r_[allowed, np.ones(2 * n)]
     if fixed_first is not None:
-        lb[0] = fixed_first
+        lb[0] = max(lb[0], fixed_first)
         ub[0] = min(ub[0], fixed_first)
     if previous_operation not in (0, 1):
         raise ValueError("Previous operation must be binary")
@@ -131,7 +137,7 @@ def build_matrices(costs, runtimes, durations, initial, low, high, min_on, min_o
 
 
 def solve_plan(costs, runtimes, durations, initial, config, previous_operation=0,
-               previous_elapsed_h=72, allowed=None, fixed_first=None, terminal_min=None):
+               previous_elapsed_h=72, allowed=None, fixed_first=None, terminal_min=None, forced_on=None):
     import numpy as np
     from scipy.optimize import milp
 
@@ -139,7 +145,7 @@ def solve_plan(costs, runtimes, durations, initial, config, previous_operation=0
     objective, bounds, constraints, effective_on, effective_off = build_matrices(
         costs, runtimes, durations, initial, 0, config["storage_duration_h"],
         config.get("min_on_h", 0), config.get("min_off_h", 0), previous_operation,
-        previous_elapsed_h, allowed, fixed_first, terminal_min)
+        previous_elapsed_h, allowed, fixed_first, terminal_min, forced_on)
     result = milp(objective, integrality=np.ones(len(objective)), bounds=bounds,
                   constraints=constraints, options={"time_limit": config.get("solver_time_limit_s", 20), "mip_rel_gap": .01})
     if result.status == 2:

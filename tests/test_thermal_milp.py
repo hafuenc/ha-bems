@@ -28,6 +28,33 @@ def feasible(sequence, runtimes, durations, initial, config, previous, elapsed, 
 
 
 class ThermalMILPTests(unittest.TestCase):
+    def test_force_on_and_off_match_exhaustive_search(self):
+        costs = [.9, -.2, .1, .8, .3, .2, .7, -.1]
+        allowed, forced = [1, 1, 0, 1, 1, 0, 1, 1], [1, 0, 0, 0, 1, 0, 0, 0]
+        config = {**CONFIG, 'min_on_h': 0, 'min_off_h': 0}
+        candidates = [sum(c*x for c,x in zip(costs, seq)) for seq in product((0,1), repeat=8)
+                      if all(x >= f for x,f in zip(seq, forced))
+                      and feasible(seq, [12]*8, [.25]*8, .5, config, 0, 72, allowed, .5)]
+        result = solve_plan(costs, [12]*8, [.25]*8, .5, config,
+                            allowed=allowed, forced_on=forced, terminal_min=.5)
+        self.assertAlmostEqual(result['total_cost_eur'], min(candidates))
+        self.assertTrue(all(f <= x <= a for f,x,a in zip(forced,result['operations'],allowed)))
+
+    def test_force_on_rejects_conflict_invalid_values_and_committed_off(self):
+        for forced in ([0], [0, .5], [False, 1], [0, float('nan')]):
+            with self.assertRaisesRegex(ValueError, 'exactly 0 or 1'):
+                solve_plan([1]*2, [12]*2, [.25]*2, .5, CONFIG, forced_on=forced)
+        with self.assertRaisesRegex(ValueError, 'Conflicting operation constraints'):
+            solve_plan([1]*2, [12]*2, [.25]*2, .5, CONFIG,
+                       allowed=[0,1], forced_on=[1,0])
+        with self.assertRaisesRegex(ValueError, 'committed current operation'):
+            solve_plan([1]*2, [12]*2, [.25]*2, .5, CONFIG,
+                       fixed_first=0, forced_on=[1,0])
+
+    def test_force_on_does_not_override_storage_capacity(self):
+        with self.assertRaises(InfeasiblePlanError):
+            solve_plan([1]*8, [0]*8, [.25]*8, 1, CONFIG, forced_on=[1]*8)
+
     def test_matches_exhaustive_binary_search_including_history_and_blocked_slots(self):
         costs = [.9, -.2, .1, .8, .3, .2, .7, -.1]
         runtimes, durations = [12] * 8, [.25] * 8

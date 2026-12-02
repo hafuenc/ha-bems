@@ -111,7 +111,7 @@ class ThermalPlannerSetupTests(unittest.IsolatedAsyncioTestCase):
                 flow._flat_mode, flow._draft = 'add', config
                 with patch.object(self.hass, 'async_add_executor_job', wraps=self.hass.async_add_executor_job) as solver:
                     await flow._async_plan_preview()
-                self.assertEqual(solver.call_args.args[-1], capacity / 2)
+                self.assertEqual(solver.call_args.args[10], capacity / 2)
                 self.assertEqual(solver.call_args.args[4], initial)
                 planner = self.add('cost-' + str(initial), config)
                 await planner.async_refresh()
@@ -138,7 +138,7 @@ class ThermalPlannerSetupTests(unittest.IsolatedAsyncioTestCase):
                 self.hass, 'async_add_executor_job', wraps=self.hass.async_add_executor_job) as solver:
             await flow._async_plan_preview()
         self.assertAlmostEqual(solver.call_args.args[4], expected)
-        self.assertEqual(solver.call_args.args[-1], 1)
+        self.assertEqual(solver.call_args.args[10], 1)
         restarted = self.add('dhw', config)
         with patch.object(dt_util, 'now', lambda: future):
             await restarted.async_refresh()
@@ -219,7 +219,7 @@ class ThermalPlannerSetupTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(solver.call_count,2)
             self.assertEqual(planner.data['forecast'][0]['effective_start'],boundary.isoformat())
             self.assertEqual(solver.call_args.args[2][0],.25)
-            self.assertIsNone(solver.call_args.args[-2])  # No old-plan lock on new slot.
+            self.assertIsNone(solver.call_args.args[8])  # No old-plan lock on new slot.
 
     async def test_startup_waits_for_inputs_but_does_not_repeat_a_failed_solver_attempt(self):
         from custom_components.ha_bems.thermal_plan_coordinator import solve_plan

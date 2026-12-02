@@ -118,9 +118,10 @@ class _ModuleSteps(WindSetupSteps, ThermalPlanSteps):
                 values.pop(key, None)
         if module == MODULE_THERMAL_PLAN:
             values.pop("storage_min_h", None)
-            from .operation_constraints import constraint_selection
+            from .operation_constraints import constraint_selection, force_on_selection
 
             values["constraint_source"], values["constraint_mode"] = constraint_selection(self.hass, values)
+            values["force_on_source"] = force_on_selection(self.hass, values)
             values.pop("constraint_entry_id", None)
             values.pop("runtime_table_text", None)
             if values.pop("restart_storage_model", False):

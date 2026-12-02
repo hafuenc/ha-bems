@@ -119,6 +119,35 @@ If a changed upstream plan conflicts with a downstream minimum on-time, the
 downstream problem can be infeasible; BEMS reports that conflict instead of
 breaking either constraint.
 
+## Independent force-ON input
+
+The storage/constraints step also offers **Force ON source**. Select a MILP
+operation plan or an imported operation forecast. Its interpretation is always
+**1 = must run, 0 = free**. Leave it at **No operation constraint** to retain
+the previous behavior. The existing permission input still sets the upper
+bound; the new force-ON input independently sets the lower bound:
+
+`force_on[t] <= operation[t] <= allowed[t]`.
+
+For DHW → High → Standard → Low, select inverted DHW permission for all three
+UFH planners, High as Standard's force-ON source, and Standard as Low's
+force-ON source. Both dependency edges are checked, ordered and read from the
+same Optimization Manager run. Zero in the force-ON input does not force OFF.
+No additional forecast import is needed for an existing MILP plan.
+
+Both inputs must be valid and aligned; missing or disabled upstream planners
+cannot silently become zero vectors. Filled intervals from either input count
+toward the shared continuity allowance. Cycles, conflicting saved order and
+simultaneous forced ON / blocked operation are reported as errors. Neither
+input overrides committed operation, minimum on/off times or storage bounds.
+The chained minimum runtimes may therefore make a downstream plan infeasible,
+especially when the upstream runs more than the downstream thermal demand can
+absorb. HA-BEMS reports this rather than silently relaxing a requirement.
+
+Output records include `forced_on`, alongside the existing `allowed` value;
+plan metadata identifies `force_on_source`. Existing configurations default to
+no forced-ON input and keep their original permissions and saved model state.
+
 ## Output entities
 
 **Operation plan** is a binary sensor with native `on`/`off` history and numeric

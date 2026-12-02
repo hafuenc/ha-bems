@@ -60,12 +60,11 @@ def planning_graph(hass, overrides=None):
             items[identifier] = SimpleNamespace(entry_id=identifier, data=config, options={},
                 title=config.get("name", items[identifier].title if identifier in items else "New planner"))
     dependencies = {}
-    from .operation_constraints import constraint_dependency
+    from .operation_constraints import constraint_dependencies
 
     for identifier, item in items.items():
         config = {**item.data, **item.options}
-        upstream = constraint_dependency(hass, config) if module_type(item) == MODULE_THERMAL_PLAN else None
-        refs = set([upstream] if upstream else [])
+        refs = constraint_dependencies(hass, config) if module_type(item) == MODULE_THERMAL_PLAN else set()
         cost = costs.get(cost_owner(hass, config.get("cost_entity", "")), {})
         refs.update(ref.partition(":")[2] for ref in cost.get(CONF_ADDITIONAL_LOADS, [])
                     if ref.startswith("planner:"))

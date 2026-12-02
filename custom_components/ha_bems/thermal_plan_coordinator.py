@@ -13,7 +13,8 @@ from .const import DOMAIN, MODULE_OUTDOOR_TEMP
 from .forecast import FILL_MARKER, MAX_FILL_INTERVALS, ForecastCoverageError, parse_timestamp, validate_forecast
 from .forecast_input import _async_read_forecast
 from .import_registry import coordinators, planners, read_forecast_import
-from .operation_constraints import constraint_dependency, constraint_selection, read_constraint_forecast, validate_hierarchy
+from .operation_constraints import (constraint_dependencies, constraint_selection, force_on_selection,
+                                    read_constraint_forecast, read_force_on_forecast, validate_hierarchy)
 from .thermal_milp import InfeasiblePlanError, required_runtimes, solve_plan, validate_plan_settings
 
 _LOGGER = logging.getLogger(__name__)
@@ -87,9 +88,12 @@ async def read_plan_inputs(hass, config, now):
     allowed = [1] * len(rows)
     if (other := read_constraint_forecast(hass, config, now)) is not None:
         allowed = aligned_values(rows, other, "allowed")
+    forced_on = [0] * len(rows)
+    if (other := read_force_on_forecast(hass, config, now)) is not None:
+        forced_on = aligned_values(rows, other, "allowed")
     if sum(row.get(FILL_MARKER, False) for row in rows) > MAX_FILL_INTERVALS:
         raise ForecastCoverageError("Combined planner inputs contain more than four filled intervals")
-    return rows, required_runtimes(config, temperatures, len(rows)), allowed, info
+    return rows, required_runtimes(config, temperatures, len(rows)), allowed, forced_on, info
 
 
 class ThermalPlanCoordinator(DataUpdateCoordinator):
@@ -197,7 +201,7 @@ class ThermalPlanCoordinator(DataUpdateCoordinator):
         # Readiness retries may finish a startup/scheduled run whose inputs
         # were still updating. They cannot repeat an actual solver attempt.
         self.awaiting_inputs = True
-        if upstream := constraint_dependency(self.hass, self.config):
+        for upstream in sorted(constraint_dependencies(self.hass, self.config)):
             coordinator = planners(self.hass).get(upstream)
             if coordinator is None:
                 raise ValueError("The upstream thermal planner is not loaded")
@@ -208,14 +212,16 @@ class ThermalPlanCoordinator(DataUpdateCoordinator):
             if not run and not coordinator.last_update_success:
                 raise ValueError("The upstream thermal planner has no valid plan")
         source, mode = constraint_selection(self.hass, self.config)
-        if source and source.startswith("imported:"):
-            reference = source.split(":", 1)[1]
+        force_on_source = force_on_selection(self.hass, self.config)
+        imports = {ref.split(":", 1)[1] for ref in (source, force_on_source)
+                   if ref and ref.startswith("imported:")}
+        for reference in sorted(imports):
             coordinator = coordinators(self.hass).get(reference)
             if coordinator is None:
                 raise ValueError("The selected operation constraint import is not loaded")
             if not run:
                 await coordinator.async_request_refresh()
-        rows, runtimes, allowed, info = await read_plan_inputs(self.hass, self.config, now)
+        rows, runtimes, allowed, forced_on, info = await read_plan_inputs(self.hass, self.config, now)
         self.awaiting_inputs = False
         # Regular runs model the complete clock-aligned quarter-hour, even
         # though input validation/solver dispatch happens milliseconds later.
@@ -251,12 +257,12 @@ class ThermalPlanCoordinator(DataUpdateCoordinator):
         result = await self.hass.async_add_executor_job(solve_plan,
             [row["cost_eur_per_timestep"] for row in rows], runtimes, durations, level,
             {**self.config, "solver_time_limit_s": run.solver_limit} if run else self.config,
-            previous, elapsed, allowed, fixed, terminal)
+            previous, elapsed, allowed, fixed, terminal, forced_on)
         if dt_util.now() >= parse_timestamp(rows[0]["end"]):
             raise ValueError("A timestep elapsed during optimization; waiting for refreshed forecasts")
         forecast = [{"start": row["start"], "end": row["end"],
             "effective_start": max(planning_at, parse_timestamp(row["start"])).isoformat(),
-            "operation": operation, "storage_start_h": result["storage"][i],
+            "operation": operation, "forced_on": forced_on[i], "storage_start_h": result["storage"][i],
             "storage_end_h": result["storage"][i + 1], "runtime_h_per_24h": runtimes[i], "allowed": allowed[i]}
             for i, (row, operation) in enumerate(zip(rows, result["operations"]))]
         for source_row, output_row in zip(rows, forecast):
@@ -270,6 +276,7 @@ class ThermalPlanCoordinator(DataUpdateCoordinator):
             "initial_previous_operation": previous, "initial_previous_elapsed_h": elapsed,
             "terminal_storage_min_h": terminal, "storage_min_h": low, "storage_max_h": high,
             "cost_entity": self.config["cost_entity"], "constraint_source": source, "constraint_mode": mode,
+            "force_on_source": force_on_source,
             "runtime_model": self.config["runtime_model"], "input_source_updated_at": info["source_updated_at"],
             "using_previous_plan": False,
             "filled_previous_intervals": sum(row.get(FILL_MARKER, False) for row in forecast),
